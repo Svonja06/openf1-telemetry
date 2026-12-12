@@ -1,0 +1,92 @@
+[
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 1,
+    "lap_number": 1,
+    "lap_duration": 60.0,
+    "is_pit_out_lap": true,
+    "date_start": "2025-05-25T13:03:00+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 1,
+    "lap_number": 2,
+    "lap_duration": null,
+    "is_pit_out_lap": false,
+    "date_start": "2025-05-25T13:05:00+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 1,
+    "lap_number": 3,
+    "lap_duration": 72.0,
+    "is_pit_out_lap": false,
+    "date_start": "2025-05-25T13:07:00+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 1,
+    "lap_number": 4,
+    "lap_duration": 74.0,
+    "is_pit_out_lap": false,
+    "date_start": "2025-05-25T13:09:00+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 16,
+    "lap_number": 1,
+    "lap_duration": 73.5,
+    "is_pit_out_lap": false,
+    "date_start": "2025-05-25T13:07:01+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 16,
+    "lap_number": 2,
+    "lap_duration": 73.0,
+    "is_pit_out_lap": false,
+    "date_start": "2025-05-25T13:09:01+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 44,
+    "lap_number": 1,
+    "lap_duration": 90.0,
+    "is_pit_out_lap": true,
+    "date_start": "2025-05-25T13:03:02+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 44,
+    "lap_number": 2,
+    "lap_duration": null,
+    "is_pit_out_lap": false,
+    "date_start": "2025-05-25T13:05:02+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 44,
+    "lap_number": 3,
+    "lap_duration": 75.0,
+    "is_pit_out_lap": false,
+    "date_start": "2025-05-25T13:07:02+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 99,
+    "lap_number": 1,
+    "lap_duration": 70.0,
+    "is_pit_out_lap": false,
+    "date_start": "2025-05-25T13:07:03+00:00"
+  }
+]
