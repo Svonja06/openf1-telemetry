@@ -12,6 +12,12 @@ Python 3.11 or newer.
 python -m pip install -e .
 ```
 
+Lap-time charts need the optional `plot` extra (matplotlib):
+
+```bash
+python -m pip install -e ".[plot]"
+```
+
 ## Usage
 
 ```bash
@@ -28,6 +34,14 @@ Driver      Best   Average  Laps     Gap
 LEC     1:14.055  1:17.371    76       -
 VER     1:14.230  1:17.611    76  +0.175
 ```
+
+`--plot` writes a PNG of clean lap time against lap number, one line per selected driver. The chart uses the same laps as the table. The title is the session year, country, and name, and the vertical axis is lap time (`m:ss.mmm`). Without the `plot` extra, `--plot` prints an error and exits non-zero. The table command does not need matplotlib.
+
+```bash
+openf1-telemetry laps --year 2025 --country Monaco --session Race --drivers VER,LEC --plot monaco-2025.png
+```
+
+![2025 Monaco Race, VER and LEC clean lap times](docs/sample-monaco-2025.png)
 
 Look up a session by its OpenF1 key instead of year, country, and name:
 
@@ -49,7 +63,7 @@ ruff check .
 pytest
 ```
 
-GitHub Actions runs those checks on Python 3.11, 3.12, and 3.13. Tests use recorded and mocked OpenF1 responses and do not call the network.
+The `dev` extra includes pytest, ruff, and matplotlib, so the chart tests can render PNGs. GitHub Actions runs those checks on Python 3.11, 3.12, and 3.13. Tests use recorded and mocked OpenF1 responses and do not call the network.
 
 ## Data
 
