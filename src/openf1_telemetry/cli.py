@@ -6,8 +6,9 @@ import argparse
 import sys
 
 from openf1_telemetry.client import OpenF1Client
-from openf1_telemetry.compare import build_comparison
+from openf1_telemetry.compare import aggregate_laps, load_session_data
 from openf1_telemetry.errors import OpenF1Error
+from openf1_telemetry.plot import build_lap_series, write_lap_chart
 from openf1_telemetry.table import render_comparison
 
 
@@ -46,6 +47,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=20.0,
         help="HTTP timeout in seconds (default: 20).",
     )
+    laps.add_argument(
+        "--plot",
+        metavar="PATH",
+        help=(
+            "Write a PNG of clean lap time versus lap number to PATH. "
+            "Requires the plot extra (matplotlib)."
+        ),
+    )
     return parser
 
 
@@ -67,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
 def run_laps(args: argparse.Namespace, client: OpenF1Client | None = None) -> str:
     if client is None:
         client = OpenF1Client(timeout=args.timeout)
-    session, rows = build_comparison(
+    session, drivers, laps = load_session_data(
         client,
         year=args.year,
         country=args.country,
@@ -75,6 +84,9 @@ def run_laps(args: argparse.Namespace, client: OpenF1Client | None = None) -> st
         session_key=args.session_key,
         drivers=args.drivers,
     )
+    rows = aggregate_laps(laps, drivers)
+    if args.plot:
+        write_lap_chart(args.plot, session, build_lap_series(laps, drivers))
     return render_comparison(session, rows)
 
 

@@ -174,7 +174,7 @@ def aggregate_laps(
     return summaries
 
 
-def build_comparison(
+def load_session_data(
     client: OpenF1Client,
     *,
     year: int | None,
@@ -182,8 +182,8 @@ def build_comparison(
     session_name: str | None,
     session_key: int | None,
     drivers: str | None,
-) -> tuple[dict[str, Any], list[DriverSummary]]:
-    """Load one session and return its metadata plus per-driver lap summaries."""
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[Any]]:
+    """Load one session, the selected drivers, and the raw laps for that session."""
     session = resolve_session(
         client,
         year=year,
@@ -199,6 +199,27 @@ def build_comparison(
         raise OpenF1Error(f"No drivers found for OpenF1 session {key}.")
     selected = select_drivers(driver_rows, drivers)
     laps = client.get("laps", {"session_key": key})
+    return session, selected, laps
+
+
+def build_comparison(
+    client: OpenF1Client,
+    *,
+    year: int | None,
+    country: str | None,
+    session_name: str | None,
+    session_key: int | None,
+    drivers: str | None,
+) -> tuple[dict[str, Any], list[DriverSummary]]:
+    """Load one session and return its metadata plus per-driver lap summaries."""
+    session, selected, laps = load_session_data(
+        client,
+        year=year,
+        country=country,
+        session_name=session_name,
+        session_key=session_key,
+        drivers=drivers,
+    )
     return session, aggregate_laps(laps, selected)
 
 
