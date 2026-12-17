@@ -2,7 +2,7 @@
 
 import pytest
 
-from openf1_telemetry.compare import aggregate_laps, is_clean_lap, select_drivers
+from openf1_telemetry.compare import aggregate_laps, is_clean_lap, limit_fastest, select_drivers
 from openf1_telemetry.errors import OpenF1Error
 
 
@@ -92,6 +92,40 @@ def test_ties_sort_by_acronym():
     assert [row.acronym for row in rows] == ["NOR", "VER"]
     assert rows[0].gap_to_fastest == 0
     assert rows[1].gap_to_fastest == 0
+
+
+def test_limit_fastest_orders_and_breaks_ties_by_acronym():
+    drivers = [
+        {"driver_number": 1, "name_acronym": "VER"},
+        {"driver_number": 4, "name_acronym": "NOR"},
+        {"driver_number": 16, "name_acronym": "LEC"},
+        {"driver_number": 44, "name_acronym": "HAM"},
+        {"driver_number": 63, "name_acronym": "RUS"},
+        {"driver_number": 81, "name_acronym": "PIA"},
+    ]
+    laps = [
+        {"driver_number": 1, "lap_duration": 80.0, "is_pit_out_lap": False},
+        {"driver_number": 4, "lap_duration": 79.0, "is_pit_out_lap": False},
+        {"driver_number": 16, "lap_duration": 81.0, "is_pit_out_lap": False},
+        {"driver_number": 44, "lap_duration": 81.0, "is_pit_out_lap": False},
+        {"driver_number": 63, "lap_duration": 82.0, "is_pit_out_lap": False},
+        {"driver_number": 81, "lap_duration": 83.0, "is_pit_out_lap": False},
+    ]
+    rows = aggregate_laps(laps, drivers)
+    assert [row.acronym for row in rows] == ["NOR", "VER", "HAM", "LEC", "RUS", "PIA"]
+
+    top_three = limit_fastest(rows, 3)
+    assert [row.acronym for row in top_three] == ["NOR", "VER", "HAM"]
+    assert top_three[0].gap_to_fastest == 0
+    assert top_three[1].gap_to_fastest == 1.0
+    assert top_three[2].gap_to_fastest == 2.0
+    assert [row.acronym for row in limit_fastest(rows, 4)] == ["NOR", "VER", "HAM", "LEC"]
+    assert limit_fastest(rows, 100) == rows
+
+
+def test_limit_fastest_rejects_a_non_positive_count():
+    with pytest.raises(OpenF1Error, match="--fastest"):
+        limit_fastest([], 0)
 
 
 def test_no_clean_laps(catalog):

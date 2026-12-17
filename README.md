@@ -49,11 +49,35 @@ Look up a session by its OpenF1 key instead of year, country, and name:
 openf1-telemetry laps --session-key 9979
 ```
 
+Chart the most recent completed race, and keep the table and PNG to the five fastest best laps:
+
+```bash
+openf1-telemetry laps --latest --fastest 5 --plot latest-race.png
+```
+
+`--latest` loads OpenF1 sessions of `--session` (Race when `--session` is omitted) and uses the one with the newest end time that is already in the past. Cancelled sessions are skipped. The first line of the table is the session it picked, including the year, country, session name, and session key. `--latest` cannot be combined with `--session-key`, `--year`, or `--country`.
+
+`--fastest 5` keeps the five drivers with the fastest best lap, in both the table and the chart. Drivers with the same best lap stay in acronym order, including at the cutoff. Omit `--fastest` to include every driver who set a clean lap. `--drivers` still applies first, and `--fastest` then keeps the fastest drivers in that group.
+
 `--drivers` accepts three-letter acronyms or car numbers (`VER,LEC` or `1,16`), matched without case sensitivity. Omit it to compare the whole field. `--country` matches the OpenF1 country name (`Monaco`, `Belgium`, `United States`) and also falls back to the circuit or location name.
 
 Pit-out laps and laps with no duration are left out of the best lap, the average, and the lap count. The gap is the difference between that driver's best clean lap and the fastest best lap in the table. The fastest driver is shown as `-`.
 
 If the session does not exist, or the API times out or returns an error, the command prints a short message and exits with a non-zero status.
+
+## Weekly chart
+
+GitHub Actions draws the latest completed race every Monday at 06:00 UTC. The same job can be started by hand: open the Actions tab, choose **Weekly chart**, and select **Run workflow**.
+
+The job installs the `plot` extra and runs:
+
+```bash
+openf1-telemetry laps --latest --fastest 5 --plot latest-race.png
+```
+
+The lap table, including the session that was picked, is written to the job summary. The PNG and the table text are uploaded together as the `latest-race-chart` artifact and kept for 30 days. Download it from the workflow run summary. The job does not commit the chart back to the repository.
+
+If OpenF1 cannot be reached, or no completed race is available, the job writes a note to the summary and succeeds without an artifact.
 
 ## Development
 
@@ -70,3 +94,15 @@ The `dev` extra includes pytest, ruff, and matplotlib, so the chart tests can re
 Session, driver, and lap data come from the public [OpenF1](https://openf1.org) API at `https://api.openf1.org/v1`. No API key is required.
 
 OpenF1 is an unofficial project and is not affiliated with Formula 1. This tool is an independent client and is not affiliated with Formula 1.
+
+## Changelog
+
+### 0.3.0
+
+- `laps --latest` selects the most recent completed session. Race is the default.
+- `laps --fastest N` limits the table and the chart to the N fastest best laps.
+- A weekly GitHub Actions workflow renders that chart and uploads it as an artifact.
+
+### 0.1.0
+
+- Lap-time comparison for one OpenF1 session, with an optional PNG chart.

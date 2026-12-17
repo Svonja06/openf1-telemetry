@@ -4,9 +4,15 @@ from __future__ import annotations
 
 import argparse
 import sys
+from typing import Any
 
 from openf1_telemetry.client import OpenF1Client
-from openf1_telemetry.compare import aggregate_laps, load_session_data
+from openf1_telemetry.compare import (
+    DriverSummary,
+    aggregate_laps,
+    limit_fastest,
+    load_session_data,
+)
 from openf1_telemetry.errors import OpenF1Error
 from openf1_telemetry.plot import build_lap_series, write_lap_chart
 from openf1_telemetry.table import render_comparison
@@ -38,8 +44,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="OpenF1 session key. When set, year, country, and session are ignored.",
     )
     laps.add_argument(
+        "--latest",
+        action="store_true",
+        help=(
+            "Use the most recent completed session of --session (default: Race). "
+            "Cannot be combined with --session-key, --year, or --country."
+        ),
+    )
+    laps.add_argument(
         "--drivers",
         help="Comma-separated acronyms or car numbers, for example VER,LEC or 1,16.",
+    )
+    laps.add_argument(
+        "--fastest",
+        type=int,
+        metavar="N",
+        help="Show only the N drivers with the fastest best lap.",
     )
     laps.add_argument(
         "--timeout",
@@ -83,16 +103,46 @@ def run_laps(args: argparse.Namespace, client: OpenF1Client | None = None) -> st
         session_name=args.session_name,
         session_key=args.session_key,
         drivers=args.drivers,
+        latest=args.latest,
     )
     rows = aggregate_laps(laps, drivers)
+    if args.fastest is not None:
+        rows = limit_fastest(rows, args.fastest)
+        drivers = _drivers_for_rows(drivers, rows)
     if args.plot:
         write_lap_chart(args.plot, session, build_lap_series(laps, drivers))
     return render_comparison(session, rows)
 
 
+def _drivers_for_rows(
+    drivers: list[dict[str, Any]],
+    rows: list[DriverSummary],
+) -> list[dict[str, Any]]:
+    """Keep the driver records that correspond to the summarized rows."""
+    wanted = {row.driver_number for row in rows}
+    return [
+        driver
+        for driver in drivers
+        if driver.get("driver_number") is not None and int(driver["driver_number"]) in wanted
+    ]
+
+
 def _validate_laps(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     if args.timeout <= 0:
         parser.error("--timeout must be a positive number of seconds")
+    if args.fastest is not None and args.fastest < 1:
+        parser.error("--fastest must be a positive integer")
+    if args.latest:
+        conflicts: list[str] = []
+        if args.session_key is not None:
+            conflicts.append("--session-key")
+        if args.year is not None:
+            conflicts.append("--year")
+        if args.country:
+            conflicts.append("--country")
+        if conflicts:
+            parser.error("--latest cannot be combined with " + ", ".join(conflicts))
+        return
     if args.session_key is not None:
         return
     missing: list[str] = []
@@ -104,6 +154,6 @@ def _validate_laps(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
         missing.append("--session")
     if missing:
         parser.error(
-            "laps requires --session-key, or --year, --country, and --session "
+            "laps requires --latest, --session-key, or --year, --country, and --session "
             f"together (missing {', '.join(missing)})"
         )
