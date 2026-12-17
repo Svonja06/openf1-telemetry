@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from typing import Any
 
 from openf1_telemetry.client import OpenF1Client
@@ -66,6 +67,39 @@ def resolve_session(
     if len(matches) > 1:
         raise _ambiguous(matches, year, country, session_name)
     return matches[0]
+
+
+def resolve_latest_session(
+    client: OpenF1Client,
+    *,
+    session_name: str | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Return the most recent completed session of one type.
+
+    ``session_name`` defaults to Race. A session is completed when it is not
+    cancelled and its ``date_end`` is at or before ``now``. The newest end
+    time wins. Equal end times keep the higher session key.
+
+    OpenF1's ``session_key=latest`` value is the current session of any type,
+    including one that has not finished, so this filters ``/sessions`` and
+    picks the newest past ``date_end`` instead.
+    """
+    name = (session_name or "").strip() or "Race"
+    moment = _as_utc(now if now is not None else _utcnow())
+    rows = client.get("sessions", {"session_name": name})
+    chosen = _latest_completed(rows, name, moment)
+    if chosen is not None:
+        return chosen
+    if rows:
+        raise _no_completed(name)
+
+    # The exact session name missed (for example "race" or "Practice").
+    catalog = client.get("sessions")
+    chosen = _latest_completed(catalog, name, moment)
+    if chosen is None:
+        raise _no_completed(name)
+    return chosen
 
 
 def select_drivers(drivers: list[dict[str, Any]], spec: str | None) -> list[dict[str, Any]]:
@@ -174,6 +208,18 @@ def aggregate_laps(
     return summaries
 
 
+def limit_fastest(rows: list[DriverSummary], count: int) -> list[DriverSummary]:
+    """Keep the N drivers with the fastest best lap.
+
+    ``rows`` must already be ordered by best lap, then acronym, as
+    ``aggregate_laps`` returns them. A tie on the cutoff keeps the earlier
+    acronym. A count larger than the field keeps every driver.
+    """
+    if count < 1:
+        raise OpenF1Error("--fastest must be a positive integer.")
+    return list(rows[:count])
+
+
 def load_session_data(
     client: OpenF1Client,
     *,
@@ -182,15 +228,19 @@ def load_session_data(
     session_name: str | None,
     session_key: int | None,
     drivers: str | None,
+    latest: bool = False,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[Any]]:
     """Load one session, the selected drivers, and the raw laps for that session."""
-    session = resolve_session(
-        client,
-        year=year,
-        country=country,
-        session_name=session_name,
-        session_key=session_key,
-    )
+    if latest:
+        session = resolve_latest_session(client, session_name=session_name)
+    else:
+        session = resolve_session(
+            client,
+            year=year,
+            country=country,
+            session_name=session_name,
+            session_key=session_key,
+        )
     key = session.get("session_key")
     if key is None:
         raise OpenF1Error("OpenF1 session is missing a session key.")
@@ -221,6 +271,68 @@ def build_comparison(
         drivers=drivers,
     )
     return session, aggregate_laps(laps, selected)
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+def _as_utc(moment: datetime) -> datetime:
+    if moment.tzinfo is None:
+        return moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC)
+
+
+def _parse_timestamp(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return _as_utc(parsed)
+
+
+def _session_key_value(row: dict[str, Any]) -> int:
+    raw = row.get("session_key")
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return -1
+
+
+def _latest_completed(
+    rows: list[Any],
+    session_name: str,
+    now: datetime,
+) -> dict[str, Any] | None:
+    best_end: datetime | None = None
+    best_key = -1
+    chosen: dict[str, Any] | None = None
+    for row in rows:
+        if not isinstance(row, dict) or row.get("is_cancelled") is True:
+            continue
+        if not _session_matches(row, session_name):
+            continue
+        end = _parse_timestamp(row.get("date_end"))
+        if end is None or end > now:
+            continue
+        key = _session_key_value(row)
+        if best_end is None or end > best_end or (end == best_end and key > best_key):
+            best_end = end
+            best_key = key
+            chosen = row
+    return chosen
+
+
+def _no_completed(session_name: str) -> OpenF1Error:
+    return OpenF1Error(
+        f"No completed OpenF1 {session_name} session found. "
+        "A session counts once its end time is in the past."
+    )
 
 
 def _require_lookup(
