@@ -184,6 +184,8 @@ def test_help_lists_latest_and_fastest(capsys):
     out = capsys.readouterr().out
     assert "--latest" in out
     assert "--fastest" in out
+    assert "--stints" in out
+    assert "--markdown" in out
 
 
 @pytest.mark.parametrize(
@@ -326,6 +328,117 @@ def test_plot_with_fastest_limits_the_chart(capsys, monkeypatch, catalog, tmp_pa
     payload = destination.read_bytes()
     assert payload.startswith(b"\x89PNG\r\n\x1a\n")
     assert len(payload) > 1000
+
+
+def test_stints_prints_tyre_summary(capsys, monkeypatch, catalog):
+    _install(monkeypatch, catalog_handler(catalog))
+    code = main(
+        [
+            "laps",
+            "--year",
+            "2025",
+            "--country",
+            "Monaco",
+            "--session",
+            "Race",
+            "--drivers",
+            "VER,LEC",
+            "--stints",
+        ]
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "2025 Monaco - Race (session 9979)" in out
+    assert "VER" in out
+    assert "LEC" in out
+    assert "HAM" not in out
+    assert "SOFT" in out
+    assert "MEDIUM" in out
+    assert "1:12.000" in out
+    assert "1:00.000" not in out
+
+
+def test_stints_session_key_and_driver_numbers(capsys, monkeypatch, catalog):
+    _install(monkeypatch, catalog_handler(catalog))
+    code = main(["laps", "--session-key", "9979", "--drivers", "1,16", "--stints"])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "VER" in out
+    assert "LEC" in out
+    assert "HAM" not in out
+
+
+def test_stints_latest(capsys, monkeypatch, catalog):
+    _freeze_clock(monkeypatch)
+    _install(monkeypatch, catalog_handler(catalog))
+    code = main(["laps", "--latest", "--drivers", "VER", "--stints"])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert out.startswith("2025 Monaco - Race (session 9979)\n")
+    assert "VER" in out
+    assert "LEC" not in out
+    assert "SOFT" in out
+    assert "MEDIUM" in out
+
+
+def test_stints_markdown(capsys, monkeypatch, catalog):
+    _install(monkeypatch, catalog_handler(catalog))
+    code = main(["laps", "--session-key", "9979", "--drivers", "LEC", "--stints", "--markdown"])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "| Driver | Stint | Compound |" in out
+    assert "| LEC | 1 | MEDIUM | 0 | 1-2 | 2 | 2 | 1:13.000 | 1:13.250 |" in out
+    assert "VER" not in out
+
+
+def test_markdown_comparison_without_stints(capsys, monkeypatch, catalog):
+    _install(monkeypatch, catalog_handler(catalog))
+    code = main(["laps", "--session-key", "9979", "--drivers", "VER,LEC", "--markdown"])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "| Driver | Best | Average | Laps | Gap |" in out
+    assert "| VER | 1:12.000 | 1:13.000 | 2 | - |" in out
+
+
+def test_stints_missing_records_are_a_friendly_error(capsys, monkeypatch, catalog):
+    custom = {**catalog, "stints": []}
+    _install(monkeypatch, catalog_handler(custom))
+    code = main(["laps", "--session-key", "9979", "--stints"])
+    assert code == 1
+    err = capsys.readouterr().err
+    assert err.startswith("error: No stints found")
+    assert "Traceback" not in err
+
+
+def test_stints_not_found_is_a_friendly_error(capsys, monkeypatch, catalog):
+    def handler(url, params, timeout):
+        if url.endswith("/stints"):
+            return FakeResponse({"detail": "No results found."}, status_code=404)
+        return catalog_handler(catalog)(url, params, timeout)
+
+    _install(monkeypatch, handler)
+    code = main(["laps", "--session-key", "9979", "--stints"])
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "No stints found" in err
+    assert "HTTP 404" not in err
+    assert "Traceback" not in err
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--plot", "chart.png"],
+        ["--fastest", "2"],
+    ],
+)
+def test_stints_rejects_incompatible_flags(capsys, extra):
+    with pytest.raises(SystemExit) as exc:
+        main(["laps", "--session-key", "9979", "--stints", *extra])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "--stints cannot be combined" in err
+    assert "Traceback" not in err
 
 
 def _freeze_clock(monkeypatch) -> None:

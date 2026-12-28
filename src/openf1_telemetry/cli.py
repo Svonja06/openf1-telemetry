@@ -15,7 +15,8 @@ from openf1_telemetry.compare import (
 )
 from openf1_telemetry.errors import OpenF1Error
 from openf1_telemetry.plot import build_lap_series, write_lap_chart
-from openf1_telemetry.table import render_comparison
+from openf1_telemetry.stints import aggregate_stints
+from openf1_telemetry.table import render_comparison, render_stints
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -75,6 +76,19 @@ def build_parser() -> argparse.ArgumentParser:
             "Requires the plot extra (matplotlib)."
         ),
     )
+    laps.add_argument(
+        "--stints",
+        action="store_true",
+        help=(
+            "Print each driver's tyre stints: compound, lap range, "
+            "clean-lap count, best lap, and average."
+        ),
+    )
+    laps.add_argument(
+        "--markdown",
+        action="store_true",
+        help="Print the table as Markdown instead of aligned plain text.",
+    )
     return parser
 
 
@@ -105,13 +119,26 @@ def run_laps(args: argparse.Namespace, client: OpenF1Client | None = None) -> st
         drivers=args.drivers,
         latest=args.latest,
     )
+    if args.stints:
+        key = session.get("session_key")
+        numbers = [
+            int(driver["driver_number"])
+            for driver in drivers
+            if driver.get("driver_number") is not None
+        ]
+        stints = client.get_stints(int(key), driver_numbers=numbers)
+        return render_stints(
+            session,
+            aggregate_stints(stints, laps, drivers),
+            markdown=args.markdown,
+        )
     rows = aggregate_laps(laps, drivers)
     if args.fastest is not None:
         rows = limit_fastest(rows, args.fastest)
         drivers = _drivers_for_rows(drivers, rows)
     if args.plot:
         write_lap_chart(args.plot, session, build_lap_series(laps, drivers))
-    return render_comparison(session, rows)
+    return render_comparison(session, rows, markdown=args.markdown)
 
 
 def _drivers_for_rows(
@@ -132,6 +159,10 @@ def _validate_laps(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
         parser.error("--timeout must be a positive number of seconds")
     if args.fastest is not None and args.fastest < 1:
         parser.error("--fastest must be a positive integer")
+    if args.stints and args.plot:
+        parser.error("--stints cannot be combined with --plot")
+    if args.stints and args.fastest is not None:
+        parser.error("--stints cannot be combined with --fastest")
     if args.latest:
         conflicts: list[str] = []
         if args.session_key is not None:
