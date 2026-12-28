@@ -73,3 +73,36 @@ def test_unexpected_payload_is_reported():
     client = OpenF1Client(session=FakeSession(handler))
     with pytest.raises(OpenF1Error, match="unexpected"):
         client.get("sessions")
+
+
+def test_get_stints_reads_the_session(client, http):
+    rows = client.get_stints(9979)
+    assert [row["driver_number"] for row in rows] == [1, 1, 16, 44, 99]
+    assert http.calls[-1]["url"] == "https://api.openf1.org/v1/stints"
+    assert http.calls[-1]["params"] == {"session_key": 9979}
+
+
+def test_get_stints_filters_driver_numbers(client):
+    rows = client.get_stints(9979, driver_numbers=[1, 16])
+    assert {row["driver_number"] for row in rows} == {1, 16}
+    assert all(row["session_key"] == 9979 for row in rows)
+
+
+def test_get_stints_missing_session_is_empty(client):
+    assert client.get_stints(123) == []
+
+
+def test_get_stints_not_found_is_empty():
+    def handler(url, params, timeout):
+        return FakeResponse({"detail": "No results found."}, status_code=404)
+
+    client = OpenF1Client(session=FakeSession(handler))
+    assert client.get_stints(9979) == []
+
+
+def test_get_stints_drops_non_object_rows():
+    def handler(url, params, timeout):
+        return [{"driver_number": 1, "stint_number": 1}, "skip", None]
+
+    client = OpenF1Client(session=FakeSession(handler))
+    assert client.get_stints(9979) == [{"driver_number": 1, "stint_number": 1}]

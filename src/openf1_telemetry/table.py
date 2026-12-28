@@ -1,4 +1,4 @@
-"""Plain-text lap comparison table."""
+"""Plain-text and Markdown tables for lap comparisons and tyre stints."""
 
 from __future__ import annotations
 
@@ -6,8 +6,20 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from openf1_telemetry.compare import DriverSummary
+from openf1_telemetry.stints import StintSummary, format_lap_range
 
 HEADERS = ("Driver", "Best", "Average", "Laps", "Gap")
+STINT_HEADERS = (
+    "Driver",
+    "Stint",
+    "Compound",
+    "Age",
+    "Laps",
+    "Count",
+    "Timed",
+    "Best",
+    "Average",
+)
 
 
 def format_lap_time(seconds: float) -> str:
@@ -38,6 +50,13 @@ def format_session_heading(session: Mapping[str, Any]) -> str:
     return f"{prefix}{place} - {name} (session {key})"
 
 
+def format_optional_lap_time(seconds: float | None) -> str:
+    """Format a lap time, or ``-`` when the stint has no clean timed lap."""
+    if seconds is None:
+        return "-"
+    return format_lap_time(seconds)
+
+
 def format_table(rows: Sequence[DriverSummary]) -> str:
     body = [
         [
@@ -49,20 +68,101 @@ def format_table(rows: Sequence[DriverSummary]) -> str:
         ]
         for row in rows
     ]
-    widths = [len(header) for header in HEADERS]
+    return _render_plain_table(HEADERS, body)
+
+
+def format_stint_table(rows: Sequence[StintSummary]) -> str:
+    return _render_plain_table(STINT_HEADERS, [_stint_cells(row) for row in rows])
+
+
+def format_markdown_table(rows: Sequence[DriverSummary]) -> str:
+    body = [
+        [
+            row.acronym,
+            format_lap_time(row.best_lap),
+            format_lap_time(row.average_lap),
+            str(row.lap_count),
+            format_gap(row.gap_to_fastest),
+        ]
+        for row in rows
+    ]
+    return _render_markdown_table(HEADERS, body, left_columns=1)
+
+
+def format_stint_markdown_table(rows: Sequence[StintSummary]) -> str:
+    return _render_markdown_table(
+        STINT_HEADERS,
+        [_stint_cells(row) for row in rows],
+        left_columns=3,
+    )
+
+
+def render_comparison(
+    session: Mapping[str, Any],
+    rows: Sequence[DriverSummary],
+    *,
+    markdown: bool = False,
+) -> str:
+    """Render the session heading and comparison table, ending with a newline."""
+    table = format_markdown_table(rows) if markdown else format_table(rows)
+    return f"{format_session_heading(session)}\n\n{table}\n"
+
+
+def render_stints(
+    session: Mapping[str, Any],
+    rows: Sequence[StintSummary],
+    *,
+    markdown: bool = False,
+) -> str:
+    """Render the session heading and tyre-stint table, ending with a newline."""
+    table = format_stint_markdown_table(rows) if markdown else format_stint_table(rows)
+    return f"{format_session_heading(session)}\n\n{table}\n"
+
+
+def _stint_cells(row: StintSummary) -> list[str]:
+    age = "-" if row.tyre_age_at_start is None else str(row.tyre_age_at_start)
+    return [
+        row.acronym,
+        str(row.stint_number),
+        row.compound,
+        age,
+        format_lap_range(row.lap_start, row.lap_end),
+        str(row.lap_count),
+        str(row.timed_laps),
+        format_optional_lap_time(row.best_lap),
+        format_optional_lap_time(row.average_lap),
+    ]
+
+
+def _render_plain_table(headers: Sequence[str], body: Sequence[Sequence[str]]) -> str:
+    widths = [len(header) for header in headers]
     for cells in body:
         for index, cell in enumerate(cells):
             widths[index] = max(widths[index], len(cell))
 
-    lines = [_format_cells(list(HEADERS), widths)]
+    lines = [_format_cells(list(headers), widths)]
     lines.append(_format_cells(["-" * width for width in widths], widths))
-    lines.extend(_format_cells(cells, widths) for cells in body)
+    lines.extend(_format_cells(list(cells), widths) for cells in body)
     return "\n".join(lines)
 
 
-def render_comparison(session: Mapping[str, Any], rows: Sequence[DriverSummary]) -> str:
-    """Render the session heading and comparison table, ending with a newline."""
-    return f"{format_session_heading(session)}\n\n{format_table(rows)}\n"
+def _render_markdown_table(
+    headers: Sequence[str],
+    body: Sequence[Sequence[str]],
+    *,
+    left_columns: int,
+) -> str:
+    aligns = ["---" if index < left_columns else "---:" for index in range(len(headers))]
+    lines = [
+        _markdown_row(headers),
+        _markdown_row(aligns),
+    ]
+    lines.extend(_markdown_row(cells) for cells in body)
+    return "\n".join(lines)
+
+
+def _markdown_row(cells: Sequence[str]) -> str:
+    return "| " + " | ".join(cells) + " |"
 
 
 def _format_cells(cells: list[str], widths: list[int]) -> str:

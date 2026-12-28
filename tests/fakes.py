@@ -73,6 +73,15 @@ def catalog_handler(
             return catalog["drivers"]
         if url.endswith("/laps"):
             return catalog["laps"]
+        if url.endswith("/stints"):
+            rows = list(catalog.get("stints", []))
+            if "session_key" in params:
+                key = int(params["session_key"])
+                rows = [row for row in rows if row.get("session_key") == key]
+            if "driver_number" in params:
+                number = int(params["driver_number"])
+                rows = [row for row in rows if row.get("driver_number") == number]
+            return rows
         raise AssertionError(f"unexpected URL {url}")
 
     return handler

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Svonja06/openf1-telemetry/actions/workflows/ci.yml/badge.svg)](https://github.com/Svonja06/openf1-telemetry/actions/workflows/ci.yml)
 
-Compare driver lap times for a single Formula 1 session. The CLI reads the public OpenF1 API and prints each driver's best lap, average clean lap, clean-lap count, and gap to the fastest driver in the table.
+Compare driver lap times for a single Formula 1 session. The CLI reads the public OpenF1 API and prints each driver's best lap, average clean lap, clean-lap count, and gap to the fastest driver in the table. `--stints` prints each driver's tyre stints instead.
 
 ## Install
 
@@ -65,6 +65,30 @@ Pit-out laps and laps with no duration are left out of the best lap, the average
 
 If the session does not exist, or the API times out or returns an error, the command prints a short message and exits with a non-zero status.
 
+`--stints` loads OpenF1 `/v1/stints` for the same session and joins each stint to the laps in `lap_start`–`lap_end`. It works with `--year`, `--country`, and `--session`, with `--session-key`, with `--latest`, and with `--drivers`. `--markdown` prints a Markdown table. `--stints` cannot be combined with `--plot` or `--fastest`.
+
+```bash
+openf1-telemetry laps --year 2025 --country Monaco --session Race --drivers VER,LEC --stints
+```
+
+Synthetic sample from the test fixtures (pit-out laps and laps with no duration stay in Count and are left out of Timed, Best, and Average):
+
+```
+2025 Monaco - Race (session 9979)
+
+Driver  Stint  Compound  Age  Laps  Count  Timed      Best   Average
+------  -----  --------  ---  ----  -----  -----  --------  --------
+LEC         1    MEDIUM    0   1-2      2      2  1:13.000  1:13.250
+VER         1      SOFT    0   1-2      2      0         -         -
+VER         2    MEDIUM    0   3-4      2      2  1:12.000  1:13.000
+```
+
+Compound names are normalized to `SOFT`, `MEDIUM`, `HARD`, `INTERMEDIATE`, or `WET`. A missing or blank compound is `UNKNOWN`. Age is `tyre_age_at_start`. A stint with no clean timed laps is still listed, with Best and Average shown as `-`.
+
+```bash
+openf1-telemetry laps --latest --drivers VER --stints --markdown
+```
+
 ## Weekly chart
 
 GitHub Actions draws the latest completed race every Monday at 06:00 UTC. The same job can be started by hand: open the Actions tab, choose **Weekly chart**, and select **Run workflow**.
@@ -91,11 +115,16 @@ The `dev` extra includes pytest, ruff, and matplotlib, so the chart tests can re
 
 ## Data
 
-Session, driver, and lap data come from the public [OpenF1](https://openf1.org) API at `https://api.openf1.org/v1`. No API key is required.
+Session, driver, lap, and stint data come from the public [OpenF1](https://openf1.org) API at `https://api.openf1.org/v1`. No API key is required.
 
 OpenF1 is an unofficial project and is not affiliated with Formula 1. This tool is an independent client and is not affiliated with Formula 1.
 
 ## Changelog
+
+### 0.4.0
+
+- `laps --stints` prints each driver's tyre stints, compound, lap range, and clean-lap times.
+- `laps --markdown` prints the comparison or stint table as Markdown.
 
 ### 0.3.0
 

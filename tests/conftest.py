@@ -32,6 +32,7 @@ def catalog() -> dict:
         "sessions": load_json("sessions.json"),
         "drivers": load_json("drivers.json"),
         "laps": load_json("laps.json"),
+        "stints": load_json("stints.json"),
     }
 
 
