@@ -185,6 +185,7 @@ def test_help_lists_latest_and_fastest(capsys):
     assert "--latest" in out
     assert "--fastest" in out
     assert "--stints" in out
+    assert "--pits" in out
     assert "--markdown" in out
 
 
@@ -438,6 +439,144 @@ def test_stints_rejects_incompatible_flags(capsys, extra):
     assert exc.value.code == 2
     err = capsys.readouterr().err
     assert "--stints cannot be combined" in err
+    assert "Traceback" not in err
+
+
+def test_pits_prints_stop_summary(capsys, monkeypatch, catalog):
+    _install(monkeypatch, catalog_handler(catalog))
+    code = main(
+        [
+            "laps",
+            "--year",
+            "2025",
+            "--country",
+            "Monaco",
+            "--session",
+            "Race",
+            "--drivers",
+            "VER,LEC",
+            "--pits",
+        ]
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "2025 Monaco - Race (session 9979)" in out
+    assert "VER" in out
+    assert "LEC" in out
+    assert "HAM" not in out
+    assert "22.4" in out
+    assert "21.8" in out
+    assert "missing" in out
+    assert "44.2" in out
+
+
+def test_pits_session_key_and_driver_numbers(capsys, monkeypatch, catalog):
+    _install(monkeypatch, catalog_handler(catalog))
+    code = main(["laps", "--session-key", "9979", "--drivers", "1,16", "--pits"])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "VER" in out
+    assert "LEC" in out
+    assert "HAM" not in out
+
+
+def test_pits_latest(capsys, monkeypatch, catalog):
+    _freeze_clock(monkeypatch)
+    _install(monkeypatch, catalog_handler(catalog))
+    code = main(["laps", "--latest", "--drivers", "VER", "--pits"])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert out.startswith("2025 Monaco - Race (session 9979)\n")
+    assert "VER" in out
+    assert "LEC" not in out
+    assert "22.4" in out
+
+
+def test_pits_markdown(capsys, monkeypatch, catalog):
+    _install(monkeypatch, catalog_handler(catalog))
+    code = main(["laps", "--session-key", "9979", "--drivers", "LEC", "--pits", "--markdown"])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "| Driver | Stop | Lap | Pit | Stationary | Note |" in out
+    assert "| LEC | 1 | 18 | 23.1 | 2.4 | - |" in out
+    assert "| LEC | 2 | 45 | - | 2.6 | missing |" in out
+    assert "| Driver | Stops | Total | Fastest |" in out
+    assert "| LEC | 2 | 23.1 | 23.1 |" in out
+    assert "VER" not in out
+
+
+def test_pits_lists_a_driver_with_no_stops(capsys, monkeypatch, catalog):
+    _install(monkeypatch, catalog_handler(catalog))
+    code = main(["laps", "--session-key", "9979", "--drivers", "NOR", "--pits"])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "NOR" in out
+    assert "Stops" in out
+    lines = [line for line in out.splitlines() if line.startswith("NOR")]
+    assert lines
+    assert lines[-1].split()[1] == "0"
+
+
+def test_pits_flags_a_red_flag_outlier(capsys, monkeypatch, catalog):
+    _install(monkeypatch, catalog_handler(catalog))
+    code = main(["laps", "--session-key", "9979", "--drivers", "HAM", "--pits"])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "185.0" in out
+    assert "excluded" in out
+    assert "24.0" in out
+    assert "209.0" not in out
+
+
+def test_pits_fastest_keeps_the_fastest_best_laps(capsys, monkeypatch, catalog):
+    _install(monkeypatch, catalog_handler(catalog))
+    code = main(["laps", "--session-key", "9979", "--pits", "--fastest", "2"])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "VER" in out
+    assert "LEC" in out
+    assert "HAM" not in out
+    assert "NOR" not in out
+
+
+def test_pits_empty_records_still_list_drivers(capsys, monkeypatch, catalog):
+    custom = {**catalog, "pits": []}
+    _install(monkeypatch, catalog_handler(custom))
+    code = main(["laps", "--session-key", "9979", "--drivers", "VER,NOR", "--pits"])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "VER" in out
+    assert "NOR" in out
+    assert "0" in out
+
+
+def test_pits_not_found_still_lists_drivers(capsys, monkeypatch, catalog):
+    def handler(url, params, timeout):
+        if url.endswith("/pit"):
+            return FakeResponse({"detail": "No results found."}, status_code=404)
+        return catalog_handler(catalog)(url, params, timeout)
+
+    _install(monkeypatch, handler)
+    code = main(["laps", "--session-key", "9979", "--drivers", "VER", "--pits"])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "VER" in out
+    assert "HTTP 404" not in out
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--stints"],
+        ["--plot", "chart.png"],
+    ],
+)
+def test_pits_rejects_incompatible_flags(capsys, extra):
+    with pytest.raises(SystemExit) as exc:
+        main(["laps", "--session-key", "9979", "--pits", *extra])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "--pits cannot be combined" in err
     assert "Traceback" not in err
 
 

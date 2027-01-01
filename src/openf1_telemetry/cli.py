@@ -14,9 +14,10 @@ from openf1_telemetry.compare import (
     load_session_data,
 )
 from openf1_telemetry.errors import OpenF1Error
+from openf1_telemetry.pits import aggregate_pits
 from openf1_telemetry.plot import build_lap_series, write_lap_chart
 from openf1_telemetry.stints import aggregate_stints
-from openf1_telemetry.table import render_comparison, render_stints
+from openf1_telemetry.table import render_comparison, render_pits, render_stints
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -85,6 +86,14 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     laps.add_argument(
+        "--pits",
+        action="store_true",
+        help=(
+            "Print each driver's pit stops: lap, pit-lane time, "
+            "stationary time, and per-driver totals."
+        ),
+    )
+    laps.add_argument(
         "--markdown",
         action="store_true",
         help="Print the table as Markdown instead of aligned plain text.",
@@ -119,6 +128,31 @@ def run_laps(args: argparse.Namespace, client: OpenF1Client | None = None) -> st
         drivers=args.drivers,
         latest=args.latest,
     )
+    if args.pits:
+        key = session.get("session_key")
+        numbers = [
+            int(driver["driver_number"])
+            for driver in drivers
+            if driver.get("driver_number") is not None
+        ]
+        pits = client.get_pits(int(key), driver_numbers=numbers)
+        selected = drivers
+        if args.fastest is not None:
+            rows = limit_fastest(aggregate_laps(laps, drivers), args.fastest)
+            selected = _drivers_for_rows(drivers, rows)
+            wanted = {
+                int(driver["driver_number"])
+                for driver in selected
+                if driver.get("driver_number") is not None
+            }
+            pits = [row for row in pits if _pit_driver_number(row) in wanted]
+        report = aggregate_pits(pits, selected)
+        return render_pits(
+            session,
+            report.stops,
+            report.drivers,
+            markdown=args.markdown,
+        )
     if args.stints:
         key = session.get("session_key")
         numbers = [
@@ -139,6 +173,16 @@ def run_laps(args: argparse.Namespace, client: OpenF1Client | None = None) -> st
     if args.plot:
         write_lap_chart(args.plot, session, build_lap_series(laps, drivers))
     return render_comparison(session, rows, markdown=args.markdown)
+
+
+def _pit_driver_number(row: dict[str, Any]) -> int | None:
+    raw = row.get("driver_number")
+    if raw is None:
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
 
 
 def _drivers_for_rows(
@@ -163,6 +207,10 @@ def _validate_laps(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
         parser.error("--stints cannot be combined with --plot")
     if args.stints and args.fastest is not None:
         parser.error("--stints cannot be combined with --fastest")
+    if args.pits and args.stints:
+        parser.error("--pits cannot be combined with --stints")
+    if args.pits and args.plot:
+        parser.error("--pits cannot be combined with --plot")
     if args.latest:
         conflicts: list[str] = []
         if args.session_key is not None:

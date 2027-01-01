@@ -1,0 +1,72 @@
+[
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 1,
+    "lap_number": 12,
+    "pit_duration": 22.4,
+    "lane_duration": 22.4,
+    "stop_duration": 2.3,
+    "date": "2025-05-25T13:20:00+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 1,
+    "lap_number": 40,
+    "pit_duration": 21.8,
+    "lane_duration": 21.8,
+    "stop_duration": 2.1,
+    "date": "2025-05-25T13:50:00+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 16,
+    "lap_number": 18,
+    "pit_duration": 23.15,
+    "lane_duration": 23.15,
+    "stop_duration": 2.4,
+    "date": "2025-05-25T13:28:00+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 16,
+    "lap_number": 45,
+    "pit_duration": null,
+    "lane_duration": null,
+    "stop_duration": 2.6,
+    "date": "2025-05-25T13:58:00+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 44,
+    "lap_number": 22,
+    "pit_duration": 24.0,
+    "lane_duration": 24.0,
+    "stop_duration": null,
+    "date": "2025-05-25T13:32:00+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 44,
+    "lap_number": 50,
+    "pit_duration": 185.0,
+    "lane_duration": 185.0,
+    "stop_duration": 90.0,
+    "date": "2025-05-25T14:10:00+00:00"
+  },
+  {
+    "meeting_key": 1261,
+    "session_key": 9979,
+    "driver_number": 99,
+    "lap_number": 10,
+    "pit_duration": 20.0,
+    "lane_duration": 20.0,
+    "stop_duration": 2.0,
+    "date": "2025-05-25T13:18:00+00:00"
+  }
+]

@@ -33,6 +33,7 @@ def catalog() -> dict:
         "drivers": load_json("drivers.json"),
         "laps": load_json("laps.json"),
         "stints": load_json("stints.json"),
+        "pits": load_json("pits.json"),
     }
 
 

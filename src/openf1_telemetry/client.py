@@ -95,3 +95,39 @@ class OpenF1Client:
             if number in wanted:
                 selected.append(row)
         return selected
+
+    def get_pits(
+        self,
+        session_key: int,
+        driver_numbers: Iterable[int] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Fetch pit-lane stops for one session.
+
+        OpenF1 answers an empty filter with HTTP 404, which ``get`` already
+        turns into an empty list. Non-object rows are dropped. When
+        ``driver_numbers`` is set, only those cars are kept.
+        """
+        rows = self.get("pit", {"session_key": session_key})
+        records = [row for row in rows if isinstance(row, dict)]
+        if driver_numbers is None:
+            return records
+        wanted: set[int] = set()
+        for raw in driver_numbers:
+            try:
+                wanted.add(int(raw))
+            except (TypeError, ValueError):
+                continue
+        if not wanted:
+            return records
+        selected: list[dict[str, Any]] = []
+        for row in records:
+            raw_number = row.get("driver_number")
+            if raw_number is None:
+                continue
+            try:
+                number = int(raw_number)
+            except (TypeError, ValueError):
+                continue
+            if number in wanted:
+                selected.append(row)
+        return selected
