@@ -106,3 +106,36 @@ def test_get_stints_drops_non_object_rows():
 
     client = OpenF1Client(session=FakeSession(handler))
     assert client.get_stints(9979) == [{"driver_number": 1, "stint_number": 1}]
+
+
+def test_get_pits_reads_the_session(client, http):
+    rows = client.get_pits(9979)
+    assert [row["driver_number"] for row in rows] == [1, 1, 16, 16, 44, 44, 99]
+    assert http.calls[-1]["url"] == "https://api.openf1.org/v1/pit"
+    assert http.calls[-1]["params"] == {"session_key": 9979}
+
+
+def test_get_pits_filters_driver_numbers(client):
+    rows = client.get_pits(9979, driver_numbers=[1, 16])
+    assert {row["driver_number"] for row in rows} == {1, 16}
+    assert all(row["session_key"] == 9979 for row in rows)
+
+
+def test_get_pits_missing_session_is_empty(client):
+    assert client.get_pits(123) == []
+
+
+def test_get_pits_not_found_is_empty():
+    def handler(url, params, timeout):
+        return FakeResponse({"detail": "No results found."}, status_code=404)
+
+    client = OpenF1Client(session=FakeSession(handler))
+    assert client.get_pits(9979) == []
+
+
+def test_get_pits_drops_non_object_rows():
+    def handler(url, params, timeout):
+        return [{"driver_number": 1, "lap_number": 12}, "skip", None]
+
+    client = OpenF1Client(session=FakeSession(handler))
+    assert client.get_pits(9979) == [{"driver_number": 1, "lap_number": 12}]

@@ -1,4 +1,4 @@
-"""Plain-text and Markdown tables for lap comparisons and tyre stints."""
+"""Plain-text and Markdown tables for lap comparisons, tyre stints, and pit stops."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from openf1_telemetry.compare import DriverSummary
+from openf1_telemetry.pits import PitDriverSummary, PitStop, format_seconds
 from openf1_telemetry.stints import StintSummary, format_lap_range
 
 HEADERS = ("Driver", "Best", "Average", "Laps", "Gap")
@@ -19,6 +20,20 @@ STINT_HEADERS = (
     "Timed",
     "Best",
     "Average",
+)
+PIT_HEADERS = (
+    "Driver",
+    "Stop",
+    "Lap",
+    "Pit",
+    "Stationary",
+    "Note",
+)
+PIT_SUMMARY_HEADERS = (
+    "Driver",
+    "Stops",
+    "Total",
+    "Fastest",
 )
 
 
@@ -75,6 +90,14 @@ def format_stint_table(rows: Sequence[StintSummary]) -> str:
     return _render_plain_table(STINT_HEADERS, [_stint_cells(row) for row in rows])
 
 
+def format_pit_table(rows: Sequence[PitStop]) -> str:
+    return _render_plain_table(PIT_HEADERS, [_pit_cells(row) for row in rows])
+
+
+def format_pit_summary_table(rows: Sequence[PitDriverSummary]) -> str:
+    return _render_plain_table(PIT_SUMMARY_HEADERS, [_pit_summary_cells(row) for row in rows])
+
+
 def format_markdown_table(rows: Sequence[DriverSummary]) -> str:
     body = [
         [
@@ -94,6 +117,22 @@ def format_stint_markdown_table(rows: Sequence[StintSummary]) -> str:
         STINT_HEADERS,
         [_stint_cells(row) for row in rows],
         left_columns=3,
+    )
+
+
+def format_pit_markdown_table(rows: Sequence[PitStop]) -> str:
+    return _render_markdown_table(
+        PIT_HEADERS,
+        [_pit_cells(row) for row in rows],
+        left_columns=3,
+    )
+
+
+def format_pit_summary_markdown_table(rows: Sequence[PitDriverSummary]) -> str:
+    return _render_markdown_table(
+        PIT_SUMMARY_HEADERS,
+        [_pit_summary_cells(row) for row in rows],
+        left_columns=1,
     )
 
 
@@ -119,6 +158,27 @@ def render_stints(
     return f"{format_session_heading(session)}\n\n{table}\n"
 
 
+def render_pits(
+    session: Mapping[str, Any],
+    stops: Sequence[PitStop],
+    drivers: Sequence[PitDriverSummary],
+    *,
+    markdown: bool = False,
+) -> str:
+    """Render the session heading, pit-stop table, and per-driver totals."""
+    if markdown:
+        stop_table = format_pit_markdown_table(stops)
+        summary_table = format_pit_summary_markdown_table(drivers)
+    else:
+        stop_table = format_pit_table(stops)
+        summary_table = format_pit_summary_table(drivers)
+    parts = [format_session_heading(session), ""]
+    if stops:
+        parts.extend([stop_table, ""])
+    parts.extend([summary_table, ""])
+    return "\n".join(parts)
+
+
 def _stint_cells(row: StintSummary) -> list[str]:
     age = "-" if row.tyre_age_at_start is None else str(row.tyre_age_at_start)
     return [
@@ -131,6 +191,28 @@ def _stint_cells(row: StintSummary) -> list[str]:
         str(row.timed_laps),
         format_optional_lap_time(row.best_lap),
         format_optional_lap_time(row.average_lap),
+    ]
+
+
+def _pit_cells(row: PitStop) -> list[str]:
+    lap = "-" if row.lap_number is None else str(row.lap_number)
+    note = "-" if row.flag is None else row.flag
+    return [
+        row.acronym,
+        str(row.stop_number),
+        lap,
+        format_seconds(row.pit_duration),
+        format_seconds(row.stop_duration),
+        note,
+    ]
+
+
+def _pit_summary_cells(row: PitDriverSummary) -> list[str]:
+    return [
+        row.acronym,
+        str(row.stop_count),
+        format_seconds(row.total_pit_duration),
+        format_seconds(row.fastest_stop),
     ]
 
 

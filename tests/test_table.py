@@ -3,12 +3,14 @@
 import pytest
 
 from openf1_telemetry.compare import DriverSummary, aggregate_laps
+from openf1_telemetry.pits import aggregate_pits
 from openf1_telemetry.stints import aggregate_stints
 from openf1_telemetry.table import (
     format_gap,
     format_lap_time,
     format_optional_lap_time,
     render_comparison,
+    render_pits,
     render_stints,
 )
 
@@ -131,4 +133,36 @@ def test_markdown_stint_table(catalog):
     assert "| VER | 1 | SOFT | 0 | 1-2 | 2 | 0 | - | - |" in text
     assert "| VER | 2 | MEDIUM | 0 | 3-4 | 2 | 2 | 1:12.000 | 1:13.000 |" in text
     assert "| LEC | 1 | MEDIUM | 0 | 1-2 | 2 | 2 | 1:13.000 | 1:13.250 |" in text
+    assert "HAM" not in text
+
+
+def test_pit_table_lists_stops_and_driver_totals(catalog):
+    session = catalog["sessions"][0]
+    report = aggregate_pits(catalog["pits"], catalog["drivers"])
+    text = render_pits(session, report.stops, report.drivers)
+    assert text.startswith("2025 Monaco - Race (session 9979)\n\n")
+    lines = text.splitlines()
+    assert lines[2].split() == ["Driver", "Stop", "Lap", "Pit", "Stationary", "Note"]
+    assert "VER" in text
+    assert "22.4" in text
+    assert "missing" in text
+    assert "excluded" in text
+    nor = next(line for line in lines if line.startswith("NOR"))
+    assert nor.split()[1] == "0"
+    ham_total = [line for line in lines if line.startswith("HAM")][-1]
+    assert ham_total.split()[1:] == ["2", "24.0", "24.0"]
+
+
+def test_markdown_pit_table(catalog):
+    session = catalog["sessions"][0]
+    selected = [driver for driver in catalog["drivers"] if driver["name_acronym"] in {"VER", "NOR"}]
+    pits = [row for row in catalog["pits"] if row["driver_number"] in {1, 4}]
+    report = aggregate_pits(pits, selected)
+    text = render_pits(session, report.stops, report.drivers, markdown=True)
+    assert "| Driver | Stop | Lap | Pit | Stationary | Note |" in text
+    assert "| VER | 1 | 12 | 22.4 | 2.3 | - |" in text
+    assert "| VER | 2 | 40 | 21.8 | 2.1 | - |" in text
+    assert "| Driver | Stops | Total | Fastest |" in text
+    assert "| NOR | 0 | - | - |" in text
+    assert "| VER | 2 | 44.2 | 21.8 |" in text
     assert "HAM" not in text

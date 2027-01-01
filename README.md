@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Svonja06/openf1-telemetry/actions/workflows/ci.yml/badge.svg)](https://github.com/Svonja06/openf1-telemetry/actions/workflows/ci.yml)
 
-Compare driver lap times for a single Formula 1 session. The CLI reads the public OpenF1 API and prints each driver's best lap, average clean lap, clean-lap count, and gap to the fastest driver in the table. `--stints` prints each driver's tyre stints instead.
+Compare driver lap times for a single Formula 1 session. The CLI reads the public OpenF1 API and prints each driver's best lap, average clean lap, clean-lap count, and gap to the fastest driver in the table. `--stints` prints each driver's tyre stints instead. `--pits` prints each driver's pit stops instead.
 
 ## Install
 
@@ -89,6 +89,36 @@ Compound names are normalized to `SOFT`, `MEDIUM`, `HARD`, `INTERMEDIATE`, or `W
 openf1-telemetry laps --latest --drivers VER --stints --markdown
 ```
 
+`--pits` loads OpenF1 `/v1/pit` for the same session and prints each stop instead of the lap table. It works with `--year`, `--country`, and `--session`, with `--session-key`, with `--latest`, with `--drivers`, and with `--fastest`. `--fastest N` keeps the N drivers with the fastest best lap, then prints pit stops for that group. `--markdown` prints Markdown tables. `--pits` cannot be combined with `--stints` or `--plot`.
+
+```bash
+openf1-telemetry laps --year 2025 --country Monaco --session Race --drivers VER,LEC --pits
+```
+
+Synthetic sample from the test fixtures (example output, not a live session). Pit-lane time is `pit_duration` in seconds to one decimal, or `lane_duration` when `pit_duration` is absent. Stationary time is `stop_duration` when the API provides it. A missing value is `-`. A missing pit-lane time is noted `missing`. A pit-lane time of 120 seconds or more is noted `excluded` and left out of Total and Fastest.
+
+```
+2025 Monaco - Race (session 9979)
+
+Driver  Stop  Lap   Pit  Stationary     Note
+------  ----  ---  ----  ----------  -------
+LEC        1   18  23.1         2.4        -
+LEC        2   45     -         2.6  missing
+VER        1   12  22.4         2.3        -
+VER        2   40  21.8         2.1        -
+
+Driver  Stops  Total  Fastest
+------  -----  -----  -------
+LEC         2   23.1     23.1
+VER         2   44.2     21.8
+```
+
+Drivers with no stops are listed with 0 stops. Total is the sum of counted pit-lane times. Fastest is the shortest counted pit-lane time.
+
+```bash
+openf1-telemetry laps --latest --drivers VER --pits --markdown
+```
+
 ## Weekly chart
 
 GitHub Actions draws the latest completed race every Monday at 06:00 UTC. The same job can be started by hand: open the Actions tab, choose **Weekly chart**, and select **Run workflow**.
@@ -115,11 +145,15 @@ The `dev` extra includes pytest, ruff, and matplotlib, so the chart tests can re
 
 ## Data
 
-Session, driver, lap, and stint data come from the public [OpenF1](https://openf1.org) API at `https://api.openf1.org/v1`. No API key is required.
+Session, driver, lap, stint, and pit data come from the public [OpenF1](https://openf1.org) API at `https://api.openf1.org/v1`. No API key is required.
 
 OpenF1 is an unofficial project and is not affiliated with Formula 1. This tool is an independent client and is not affiliated with Formula 1.
 
 ## Changelog
+
+### 0.5.0
+
+- `laps --pits` prints each driver's pit stops, pit-lane time, stationary time, and per-driver totals.
 
 ### 0.4.0
 
